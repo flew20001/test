@@ -6,6 +6,8 @@
 
 下载后用桌面版 Chrome 或 Edge 打开。演示只使用虚构账单，无需注册或上传客户数据。
 
+[![Duefold 模拟数据与五档账龄图表](preview.png)](https://github.com/flew20001/test/raw/refs/heads/main/index.html)
+
 ## 用 30 秒试一次对账
 
 1. 点击「合并两张逾期发票」，查看 Luna & Co 的两笔账款，总计 **1,960.50 美元**。
