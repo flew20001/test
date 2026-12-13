@@ -1,0 +1,72 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"><title>Duefold 免费演示 · 应收账龄分析 | Invoice aging demo</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1140px;padding:3vw;background:#f4f5ef;color:#163c34;font:15px/1.6 system-ui,sans-serif}header,.bar,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding-bottom:20px;border-bottom:1px solid #ced6cc}strong{letter-spacing:-1px;font-size:24px}i{display:inline-block;width:21px;height:21px;background:#16785b;transform:skew(-20deg);box-shadow:6px 5px #c6e46b;margin-right:12px}h1{font-size:clamp(28px,4vw,44px);letter-spacing:-1px;margin:30px 0 5px}p,small{color:#50675e}button,input,select,.btn{font:inherit;color:inherit;border:1px solid #c9d3cb;background:white;border-radius:8px;padding:8px 13px;max-width:100%}button,.btn{cursor:pointer}button:hover,.btn:hover{border-color:#007455}.primary{color:white;background:#14644f}.bar{justify-content:start;margin:18px 0}.card,section{background:white;border:1px solid #dee4dd;border-radius:16px;padding:22px;margin:16px 0}.card{color:white;background:#123f36;display:grid;grid-template-columns:1fr 1fr;gap:24px}.card b{display:block;font-size:clamp(20px,3.4vw,38px);font-weight:530;overflow-wrap:anywhere}.card b:last-child{color:#d5f383}.track{display:flex;height:14px;overflow:hidden;border-radius:7px;margin:18px 0;background:#eee}.legend{flex:1;min-width:112px}.legend b{display:block}.dot{display:inline-block;width:10px;height:10px;border-radius:4px;margin-right:6px}section{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:12px 10px;border-bottom:1px solid #e7ebe5;font-variant-numeric:tabular-nums}th{font-size:13px;color:#587168}td:nth-child(4),th:nth-child(4){text-align:right}textarea{width:100%;min-height:150px;font:inherit;padding:12px}#err{color:#9f301b}summary{cursor:pointer}h2{margin:0;font-size:18px}@media(max-width:580px){.card{grid-template-columns:1fr;gap:10px}section{padding:12px}}@media print{.bar,button,details,#note,textarea,.btn{display:none}body{padding:0;background:white;font-size:11px}.card,.card b:last-child{color:black;background:white}section{overflow:visible}td,th{white-space:normal;padding:5px;overflow-wrap:anywhere}table{table-layout:fixed}tr{break-inside:avoid}}
+select{min-width:0}#statement{display:none}@media print{#status,#customer{display:none}#statement{display:block;overflow-wrap:anywhere}} </style>
+<header><strong><i></i> Duefold · DEMO</strong><button id="lang">English</button></header><aside style="padding:12px;background:#e1ebcf;border-radius:8px;margin-top:16px"><a style="color:#123f36;font-weight:650" id="sponsor" href="https://afdian.com/a/flew20001?utm_source=github&amp;utm_medium=demo" target="_blank" rel="noopener noreferrer"></a> · <a style="color:#123f36" id="feedback" href="https://github.com/flew20001/test/issues" target="_blank" rel="noopener noreferrer"></a></aside>
+<h1 id="heading"></h1><small id="sub"></small>
+<div class="bar"><button class="primary" id="focus"></button><button id="later"></button><button id="reset"></button></div>
+<p id="pitch"></p><div hidden><span id="pick"></span><span id="sample"></span><span id="clear"></span><span id="help"></span><span id="guide"></span></div><p role="alert" id="err"></p>
+<div class="row"><b id="status"></b><div><label id="asof" for="date"></label> <input type="date" id="date"> <select id="currency" aria-label="Currency"></select></div></div>
+<select id="customer" aria-label="客户 / Customer"></select><b id="statement"></b><div class="card" id="totals"></div>
+<section><h2 id="age"></h2><div id="chart" class="track"></div><div class="row" id="bands"></div></section>
+<section><div class="row"><h2 id="list"></h2><select id="filter" aria-label="Filter"></select></div><table><thead id="heads"></thead><tbody id="rows"></tbody></table></section>
+<div hidden><button id="export"></button><button id="summary"></button><button id="print"></button></div><section id="draft" hidden><h2 id="drafttitle"></h2><textarea readonly id="msg"></textarea><button id="copy"></button></section><p id="note"></p>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),D=86400000,colors=['#67988a','#c1dc73','#efc263','#e48b50','#b54536'];
+let en=false,data=[],demo=true,source='',active=null;
+const tr=(a,b)=>en?b:a,day=s=>{let v=Date.parse(s+'T00:00:00Z');if(!/^\d{4}-\d\d-\d\d$/.test(s)||!Number.isFinite(v)||new Date(v).toISOString().slice(0,10)!==s)throw Error('YYYY-MM-DD');return v/D};
+const today=new Date();$('date').value=new Date(+today-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+function load(rows,label,isDemo){
+ $('customer').replaceChildren();data=rows;source=label;demo=isDemo;$('currency').replaceChildren(...[...new Set(rows.map(x=>x.cur))].map(c=>new Option(c,c)));$('filter').value='all';render()
+}
+function example(){let d=day($('date').value);return [ -8,5,22,39,63,95 ].map((n,i)=>({name:['Oak Studio','Luna & Co','Iris','Atlas','Oak Studio','Luna & Co'][i],id:'DF-10'+i,due:new Date((d-n)*D).toISOString().slice(0,10),cents:[240000,168050,96000,72500,35000,28000][i],cur:'USD'}))}
+const money=n=>$('currency').value+' '+(n/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+function render(){
+ $('draft').hidden=true;$('msg').value='';$('err').textContent='';document.documentElement.lang=en?'en':'zh';
+ const txt={summary:['导出客户账龄汇总','Export aging by customer'],heading:['应收账款一览','Receivables at a glance'],sub:['离线分析 · 按到期日分组 · 每次处理一种币种','Offline analysis · Grouped by due date · One currency at a time'],pick:['导入 CSV','Import CSV'],sample:['下载模板','Get template'],reset:['载入示例','Load demo'],clear:['清空','Clear'],help:['如何准备数据','CSV instructions'],guide:['UTF-8 CSV，最多 5000 行、2 MB。依次为客户、唯一发票号、到期日 YYYY-MM-DD、未收余额（非负，最多两位小数）、币种 USD/CNY/EUR/GBP/CAD/AUD。保留模板英文表头。请使用截至分析日的余额，工具不还原历史交易。','UTF-8 CSV, up to 5,000 entries and 2 MB. Use the template headers. Unique invoice ID, YYYY-MM-DD due date, nonnegative balance with up to two decimals as of the analysis date, and USD/CNY/EUR/GBP/CAD/AUD. Historical payments are not reconstructed.'],asof:['分析日','As of'],age:['余额分布 · 天','Balance by age · days'],list:['发票明细','Invoices'],export:['导出当前明细','Export view'],print:['打印 / PDF','Print / PDF'],drafttitle:['客户提醒草稿','Customer reminder'],copy:['复制草稿','Copy draft'],note:['文件仅在当前页面处理，刷新后清空。草稿需自行核对，工具不会发送消息。打印包含所选客户与币种总览和筛选后的明细。','Files stay in this tab. Reload to discard. Review drafts before use. No messages are sent. Print includes totals for the selected customer and currency and filtered details.'],lang:['English','中文']};
+ for(let [k,v] of Object.entries(txt))$(k).textContent=v[+en];
+ $('focus').textContent=tr('① 合并两张逾期发票','① Group two overdue invoices');
+ $('later').textContent=tr('② 查看 30 天后','② Jump ahead 30 days');
+ $('reset').textContent=tr('重置演示','Reset demo');
+ $('pitch').textContent=tr('互动演示仅使用虚构数据。点击第一步，为 Luna & Co 生成合并提醒。假设没有回款，第二步展示这两笔余额如何跨越账龄区间。','This demo uses fictional invoices. Group both Luna & Co balances into one reminder, then advance 30 days to see how they age if unpaid.');
+ $('note').textContent=tr('完整版支持本地 CSV 导入、客户汇总导出和 PDF 打印。演示版不接收文件或发送消息。','The full version includes local CSV import, customer summary export and PDF printing. This demo accepts no files and sends no messages.');
+ $('sponsor').textContent=tr('爱发电自愿赞助 · ¥5/月，不含完整版','Optional support · CNY 5/month, full version not included');
+ $('feedback').textContent=tr('反馈或咨询完整版（请勿留隐私信息）','Questions about the full edition · no private data');
+ let f=$('filter').value||'all';$('filter').replaceChildren(new Option(tr('全部','All'),'all'),new Option(tr('仅逾期','Overdue'),'late'));$('filter').value=f;
+ $('status').textContent=demo?tr('示例数据','Demo data'):source||tr('尚未导入','No data');
+ for(let k of ['totals','chart','bands','rows','heads'])$(k).replaceChildren();
+ $('summary').disabled=$('export').disabled=$('print').disabled=true;active=[];
+ $('statement').textContent='';let d;try{d=day($('date').value)}catch{$('err').textContent='YYYY-MM-DD';return}
+ let sums=[0,0,0,0,0],labels=[tr('未逾期','Current'),'1–30','31–60','61–90','91+'];
+ const customer=$('customer'),previous=customer.value;
+ const names=[...new Set(data.filter(x=>x.cents).map(x=>x.name))].sort((a,b)=>a.localeCompare(b));
+ customer.replaceChildren(new Option(tr('全部客户','All customers'),''),...names.map(n=>new Option(n,n)));
+ customer.value=names.includes(previous)?previous:'';
+ $('statement').textContent=(demo?tr('示例 · ','Demo · '):'')+customer.selectedOptions[0].textContent;
+ let all=data.filter(x=>x.cur===$('currency').value&&x.cents&&(!customer.value||customer.value===x.name)).map(x=>({...x,days:Math.max(0,d-day(x.due))})).sort((x,y)=>y.days-x.days);
+ for(let x of all)sums[Math.min(4,Math.ceil(x.days/30))]+=x.cents;
+ let total=sums.reduce((a,b)=>a+b,0);
+ function el(parent,tag,text){let x=document.createElement(tag);x.textContent=text;parent.append(x);return x}
+ for(let [l,v] of [[tr('未收总额','Outstanding'),total],[tr('逾期金额','Overdue'),total-sums[0]]])el(el($('totals'),'div',l),'b',money(v));
+ sums.forEach((v,i)=>{let bar=el($('chart'),'span','');bar.style.cssText='background:'+colors[i]+';width:'+(total?100*v/total:0)+'%';let box=el($('bands'),'div','');box.className='legend';let dot=el(box,'span','');dot.className='dot';dot.style.background=colors[i];el(box,'span',labels[i]);el(box,'b',money(v))});
+ let head=el($('heads'),'tr','');for(let h of tr(['客户','发票号','到期日','余额','逾期天数',''],['Customer','Invoice','Due','Balance','Days late','']))el(head,'th',h);
+ active=all.filter(x=>f==='all'||x.days);
+ for(let x of active){let row=el($('rows'),'tr','');for(let v of [x.name,x.id,x.due,money(x.cents),x.days])el(row,'td',v);
+ let cell=el(row,'td','');if(x.days)el(cell,'button',tr('提醒草稿','Draft')).onclick=()=>{
+ let group=all.filter(y=>y.name===x.name&&y.days),balance=money(group.reduce((s,y)=>s+y.cents,0));
+ $('msg').value=tr(x.name+'，您好！截至 '+$('date').value+'，下列发票逾期余额合计 '+balance+'。', 'Hello '+x.name+', our records show '+balance+' overdue as of '+$('date').value+'.')+'\n\n'+group.map(y=>[y.id,y.due,money(y.cents)].join(' · ')).join('\n')+'\n\n'+tr('烦请确认预计付款日期。如已付款或明细有误，请告知我们核对。谢谢！','Could you confirm the expected payment date? If paid or disputed, please let us know so we can reconcile. Thank you.');
+ $('draft').hidden=false;$('draft').scrollIntoView()} }
+ $('summary').disabled=$('export').disabled=$('print').disabled=!active.length;
+ if(data.length&&!active.length)$('err').textContent=tr('此客户、币种和筛选范围内无未收明细。可切换币种或调整筛选。','No outstanding invoices in this view. Change currency, customer or filter.');
+}
+$('lang').onclick=()=>{en=!en;render()};
+for(let id of ['currency','date','filter','customer'])$(id).onchange=render;
+$('reset').onclick=()=>{
+ $('date').value='2026-12-12';let rows=example();load([...rows,...rows.slice(0,2).map((r,i)=>({...r,id:'CN-'+(21+i),cur:'CNY',cents:[120000,36050][i]}))],'',true)
+};
+$('focus').onclick=()=>{$('currency').value='USD';$('filter').value='late';render();$('customer').value='Luna & Co';render();document.querySelector('#rows button')?.click()};
+$('later').onclick=()=>{$('date').value='2027-01-11';render();$('age').scrollIntoView()};
+$('copy').onclick=async()=>{let m=$('msg');m.select();try{await navigator.clipboard.writeText(m.value);$('copy').textContent=tr('已复制','Copied')}catch{$('copy').textContent='Ctrl+C / ⌘C'}};
+$('reset').click()
+</script></html>
